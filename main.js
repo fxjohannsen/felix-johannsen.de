@@ -10,10 +10,19 @@ let active = 0;
 
 const rotation = $('.rotation');
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let paused = motion.matches;
+// Auch bei reduzierter Bewegung wechseln die Inhalte. Nur die Effekte entfallen.
+let paused = false;
 let inView = true;
 let timer;
 let origin;
+
+function watchVisibility(element, update) {
+  if (!('IntersectionObserver' in window)) return;
+  new IntersectionObserver(entries => {
+    // Bei schnellen Tabwechseln zählt die letzte Sichtbarkeitsmeldung.
+    update(entries[entries.length - 1].isIntersecting);
+  }).observe(element);
+}
 
 // Beim Sprachwechsel bleiben die aktuelle Folie und das gewählte Projekt erreichbar.
 function languageTarget() {
@@ -29,7 +38,7 @@ window.addEventListener('hashchange', languageTarget);
 function schedule() {
   clearTimeout(timer);
   if (paused || document.hidden || !inView || origin ||
-      stage.querySelector('.chapter:focus-within') || $('#nav').classList.contains('visible')) return;
+      stage.querySelector('.chapter :focus-visible') || $('#nav').classList.contains('visible')) return;
   timer = setTimeout(() => turn(1, false), 10000);
 }
 function setPaused(value) {
@@ -62,17 +71,15 @@ if (Number.isInteger(initialSlide) && initialSlide > 1 && initialSlide <= storie
 else languageTarget();
 setPaused(paused);
 rotation.addEventListener('click', () => setPaused(!paused));
-motion.addEventListener('change', e => { if (e.matches) setPaused(true); });
 document.addEventListener('visibilitychange', schedule);
+window.addEventListener('pageshow', schedule);
 stage.addEventListener('focusin', schedule);
 stage.addEventListener('focusout', () => queueMicrotask(schedule));
-if ('IntersectionObserver' in window) {
-  new IntersectionObserver(([entry]) => {
-    if (inView === entry.isIntersecting) return;
-    inView = entry.isIntersecting;
-    schedule();
-  }).observe(stage);
-}
+watchVisibility(stage, visible => {
+  if (inView === visible) return;
+  inView = visible;
+  schedule();
+});
 all('.controls [data-step]').forEach(button => button.addEventListener('click', () => turn(Number(button.dataset.step))));
 stage.addEventListener('keydown', e => {
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -111,10 +118,10 @@ function setupFlow() {
   const routes = all('.routes path');
   const channels = all('.flow .channel');
   const dot = $('.signal');
-  const lengths = routes.map(route => route.getTotalLength());
+  const lengths = [];
   const duration = 5200;
   let visible = !('IntersectionObserver' in window);
-  let stopped = motion.matches;
+  let stopped = false;
   let elapsed = 0;
   let lastTime;
   let frame;
@@ -139,7 +146,8 @@ function setupFlow() {
       dot.setAttribute('visibility', destination ? 'visible' : 'hidden');
       route = destination;
     }
-    if (route) {
+    if (route && !motion.matches) {
+      if (!lengths[index]) lengths[index] = route.getTotalLength();
       const progress = (time - 2580) / 1300;
       const {x,y} = route.getPointAtLength(lengths[index] * progress);
       dot.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
@@ -163,17 +171,11 @@ function setupFlow() {
     toggleFlow.setAttribute('aria-label', label);
     toggleFlow.title = label;
   }
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
-    }, {threshold:0.1});
-    observer.observe(figure);
-  }
+  watchVisibility(figure, inView => { visible = inView; sync(); });
   toggleFlow.hidden = false;
   toggleFlow.addEventListener('click', () => { stopped = !stopped; sync(); });
   document.addEventListener('visibilitychange', sync);
-  motion.addEventListener('change', () => { stopped = motion.matches; sync(); });
+  window.addEventListener('pageshow', sync);
   return () => {
     if ($('#automation').hidden) { elapsed = 0; draw(); }
     sync();
@@ -216,7 +218,7 @@ function setupSequence(figure) {
     figure.querySelector('.quote-steps').hidden = next.hidden = false;
   }
   let current = 0;
-  let stopped = motion.matches;
+  let stopped = false;
   let visible = !('IntersectionObserver' in window);
   let frame, timeout, startedAt;
   let elapsed = 0;
@@ -256,12 +258,16 @@ function setupSequence(figure) {
   }
   function transfer() {
     const routes = current===3 ? paths.slice(3) : [paths[current]];
+    const duration = current===3 ? 1100 : 650;
+    routes.forEach(route => route.classList.add('moving'));
+    if (motion.matches) {
+      timeout = setTimeout(advance, Math.max(0, 1650 + duration - elapsed));
+      return;
+    }
     const lengths = routes.map(route => route.getTotalLength());
     routes.forEach((route,i) => {
-      route.classList.add('moving');
       packets[i].setAttribute('visibility','visible');
     });
-    const duration = current===3 ? 1100 : 650;
     function travel(time) {
       const t = Math.max(0,(time - startedAt + elapsed - 1650)/duration);
       if (t >= 1) return advance();
@@ -290,7 +296,6 @@ function setupSequence(figure) {
     scheduleStep();
   }
   function select(index) {
-    stopped = true;
     show(index);
     sync();
   }
@@ -306,13 +311,8 @@ function setupSequence(figure) {
     });
   });
   toggle.addEventListener('click',() => { stopped=!stopped; sync(); });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      visible=entry.isIntersecting;
-      sync();
-    }).observe(figure);
-  }
-  motion.addEventListener('change',() => { if (motion.matches) { stopped=true; sync(); } });
+  watchVisibility(figure, inView => { visible = inView; sync(); });
+  window.addEventListener('pageshow',sync);
   document.addEventListener('visibilitychange',sync);
   toggle.hidden = false;
   show(0);

@@ -241,8 +241,8 @@ nav a:hover:before,.download:hover:before{transform:scaleX(1)}
 }
 
 /* Datenwege zwischen den Knoten, im gleichen Koordinatensystem wie die SVG. */
-.weekly{padding:3.6% 3.9% 3.3%}
-.weekly .sequence-body{position:relative;aspect-ratio:620/355;min-height:193px}
+.weekly{padding:3.6% max(14px,3.9%) 3.3%}
+.weekly .sequence-body{position:relative;width:100%;min-width:0;aspect-ratio:620/355;min-height:193px}
 .transfer,.weekly ol{position:absolute;inset:0;width:100%;height:100%}
 .transfer{fill:none;stroke:none;overflow:visible;pointer-events:none}
 .transfer path{stroke:#6f99c8;stroke-width:2.25;stroke-linecap:round}
@@ -252,6 +252,7 @@ nav a:hover:before,.download:hover:before{transform:scaleX(1)}
 .packet circle:first-child{fill:#63d6ff;opacity:.38}
 .packet circle:last-child{fill:white}
 .weekly li{position:absolute;top:0;width:25.8065%;height:30.9859%}
+.weekly li:first-child,.weekly li:nth-child(5){left:0}
 .weekly li:nth-child(2){left:37.0968%}
 .weekly li:nth-child(3){right:0}
 .weekly li:nth-child(4){left:18.7097%;width:62.5806%;top:44.507%;height:19.7183%}
@@ -275,6 +276,10 @@ nav a:hover:before,.download:hover:before{transform:scaleX(1)}
   .weekly li:nth-child(n+4) button{letter-spacing:-.03em}
   .weekly li:nth-child(4) button{font-size:clamp(12px,4cqw,16px)}
   .weekly [data-node]{gap:.4em;font-size:clamp(12px,3.9cqw,16px)}
+}
+/* Die Mindesthöhe darf auf kleinen Displays die Grafik nicht verbreitern. */
+@container(max-width:338px){
+  .weekly .sequence-body{aspect-ratio:auto}
 }
 
 /* Interaktives Lead Scoring mit Beispielwerten. */
@@ -581,6 +586,7 @@ footer .signature{font-size:18px}
   .case{display:flex;flex-direction:column;gap:26px;align-items:stretch;margin-top:28px}
   .evidence:not(.process,.scoring,.sequence){aspect-ratio:1.5}
   .sequence{font-size:clamp(13px,3.75vw,18px)}
+  .weekly{padding-inline:max(14px,4.5%)}
   .scoring{font-size:clamp(13px,3.75vw,18px)}
   .scoring .answers{font-size:.89em}
   .sales-chart{width:84%}
@@ -640,6 +646,7 @@ footer .signature{font-size:18px}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*:before,*:after{animation:none!important;transition:none!important}
+  .flow .signal,.weekly .packet{display:none}
 }
 @media print{
   :root{--edge:0px;--space:1rem}
